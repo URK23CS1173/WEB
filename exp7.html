@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Universal Event Portal</title>
+  <style>
+    :root{--bg:#0f1724;--card:#0b1220;--accent:#06b6d4;--muted:#94a3b8;--glass: rgba(255,255,255,0.03)}
+    *{box-sizing:border-box;font-family:Inter,ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial}
+    html,body{height:100%;margin:0;background:linear-gradient(180deg,#051026 0%, #071428 60%);color:#e6eef6}
+    .container{max-width:1100px;margin:28px auto;padding:20px}
+    header{display:flex;align-items:center;justify-content:space-between;gap:16px}
+    .brand{display:flex;align-items:center;gap:12px}
+    .logo{width:48px;height:48px;border-radius:10px;background:linear-gradient(135deg,var(--accent),#7c3aed);display:flex;align-items:center;justify-content:center;font-weight:700}
+    h1{margin:0;font-size:20px}
+    p.lead{margin:0;color:var(--muted);font-size:13px}
+
+    .controls{display:flex;gap:12px;align-items:center;margin-top:18px}
+    .search{flex:1;display:flex}
+    input[type='search']{flex:1;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.06);background:transparent;color:inherit}
+    select,button{padding:10px 14px;border-radius:10px;border:1px solid rgba(255,255,255,0.06);background:var(--glass);color:inherit}
+    button.primary{background:linear-gradient(90deg,var(--accent),#7c3aed);border:none;color:#002; font-weight:600}
+
+    .layout{display:grid;grid-template-columns:1fr 360px;gap:18px;margin-top:18px}
+    .panel{background:var(--card);padding:16px;border-radius:12px;box-shadow:0 6px 18px rgba(2,6,23,0.6)}
+
+    .event-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+    .card{background:linear-gradient(180deg,rgba(255,255,255,0.02),transparent);padding:12px;border-radius:10px;border:1px solid rgba(255,255,255,0.03)}
+    .card h3{margin:0 0 6px 0;font-size:16px}
+    .meta{font-size:12px;color:var(--muted);display:flex;justify-content:space-between}
+    .tags{display:flex;gap:6px;margin-top:8px}
+    .tag{font-size:11px;padding:4px 8px;border-radius:999px;background:rgba(255,255,255,0.03)}
+
+    .sidebar .small{font-size:13px;color:var(--muted)}
+    .upcoming{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+    .upcoming .mini{display:flex;align-items:center;gap:10px;padding:8px;border-radius:8px;background:rgba(255,255,255,0.02)}
+    .mini .dot{width:10px;height:10px;border-radius:4px;background:var(--accent)}
+
+    /* modal */
+    .modal-backdrop{position:fixed;inset:0;background:rgba(2,6,23,0.6);display:flex;align-items:center;justify-content:center}
+    .modal{width:720px;max-width:95%;background:#071427;padding:18px;border-radius:12px;border:1px solid rgba(255,255,255,0.04)}
+    .flex{display:flex;gap:12px;align-items:center}
+    label{display:block;font-size:13px;margin-bottom:6px;color:var(--muted)}
+    input,textarea,select{width:100%;padding:10px;border-radius:8px;border:1px solid rgba(255,255,255,0.05);background:transparent;color:inherit}
+    textarea{min-height:80px}
+    .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+
+    footer{margin-top:18px;text-align:center;color:var(--muted);font-size:13px}
+
+    @media (max-width:880px){.layout{grid-template-columns:1fr}.sidebar{order:2}.panel{padding:12px}}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <div class="logo">UEP</div>
+        <div>
+          <h1>Universal Event Portal</h1>
+          <p class="lead">Create, discover and register for events — all in one place</p>
+        </div>
+      </div>
+      <div>
+        <button id="openAddEvent" class="primary">+ Create Event</button>
+      </div>
+    </header>
+
+    <div class="controls">
+      <div class="search">
+        <input id="q" type="search" placeholder="Search events — title, location, tag..." aria-label="Search events">
+      </div>
+      <select id="filterTag"><option value="">All Categories</option></select>
+      <select id="sortBy"><option value="upcoming">Upcoming</option><option value="newest">Newest</option><option value="popular">Popular</option></select>
+      <button id="importSample">Load Sample</button>
+    </div>
+
+    <div class="layout">
+      <main class="panel">
+        <div style="display:flex;align-items:center;justify-content:space-between">
+          <h2 style="margin:0">Events</h2>
+          <div class="small" id="count">0 events</div>
+        </div>
+        <div style="margin-top:12px" id="eventGrid" class="event-list" aria-live="polite"></div>
+        <footer>Tip: Events are stored in your browser (localStorage). Export or share to persist elsewhere.</footer>
+      </main>
+
+      <aside class="panel sidebar">
+        <div class="small">Filters</div>
+        <div style="margin-top:10px">
+          <label>Start Date</label>
+          <input id="startDate" type="date" />
+        </div>
+        <div style="margin-top:10px">
+          <label>End Date</label>
+          <input id="endDate" type="date" />
+        </div>
+        <div style="margin-top:12px">
+          <button id="clearFilters">Clear</button>
+          <button id="exportCSV">Export CSV</button>
+        </div>
+
+        <div style="margin-top:18px">
+          <div class="small">Upcoming</div>
+          <div id="upcoming" class="upcoming"></div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- Add Event Modal -->
+  <div id="modalAdd" style="display:none" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <h3 style="margin:0">Create Event</h3>
+        <button id="closeAdd">Close</button>
+      </div>
+      <form id="eventForm" style="margin-top:12px">
+        <div>
+          <label for="title">Title</label>
+          <input id="title" name="title" required />
+        </div>
+        <div style="margin-top:10px">
+          <label for="desc">Description</label>
+          <textarea id="desc" name="desc"></textarea>
+        </div>
+        <div class="grid-2" style="margin-top:10px">
+          <div>
+            <label for="date">Date</label>
+            <input id="date" name="date" type="date" required />
+          </div>
+          <div>
+            <label for="time">Time</label>
+            <input id="time" name="time" type="time" required />
+          </div>
+        </div>
+        <div style="margin-top:10px" class="grid-2">
+          <div>
+            <label for="location">Location</label>
+            <input id="location" name="location" />
+          </div>
+          <div>
+            <label for="category">Category</label>
+            <input id="category" name="category" placeholder="e.g. Workshop, Meetup" />
+          </div>
+        </div>
+        <div style="margin-top:12px;display:flex;gap:8px;justify-content:flex-end">
+          <button type="button" id="saveEvent" class="primary">Save Event</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Register Modal -->
+  <div id="modalRegister" style="display:none" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <h3 style="margin:0">Register</h3>
+        <button id="closeRegister">Close</button>
+      </div>
+      <form id="regForm" style="margin-top:12px">
+        <input type="hidden" id="regEventId" />
+        <label for="rname">Full name</label>
+        <input id="rname" required />
+        <label style="margin-top:8px">Email</label>
+        <input id="remail" type="email" required />
+        <div style="margin-top:12px;display:flex;gap:8px;justify-content:flex-end">
+          <button type="button" id="submitReg" class="primary">Submit</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    // Simple Universal Event Portal - client side only
+    const STORAGE_KEY = 'uep_events_v1';
+    let events = [];
+
+    // helpers
+    const uid = () => 'e_'+Math.random().toString(36).slice(2,9);
+    const el = id => document.getElementById(id);
+    const formatDate = (d,t)=>{
+      const dt = new Date(d + 'T' + (t||'00:00'));
+      return dt.toLocaleString();
+    }
+
+    function save(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(events)); render(); }
+    function load(){ try{ events = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); }catch(e){ events=[] } }
+
+    function render(){
+      const grid = el('eventGrid'); grid.innerHTML='';
+      const q = el('q').value.toLowerCase();
+      const tag = el('filterTag').value;
+      const start = el('startDate').value; const end = el('endDate').value;
+
+      let list = events.slice();
+      // filters
+      if(q) list = list.filter(ev => (ev.title+ev.location+ev.category+ev.desc).toLowerCase().includes(q));
+      if(tag) list = list.filter(ev => ev.category === tag);
+      if(start) list = list.filter(ev => ev.date >= start);
+      if(end) list = list.filter(ev => ev.date <= end);
+
+      // sort
+      const sort = el('sortBy').value;
+      if(sort==='upcoming') list.sort((a,b)=> (a.date+a.time) > (b.date+b.time) ? 1:-1);
+      if(sort==='newest') list.sort((a,b)=> b.created - a.created);
+
+      el('count').textContent = list.length + (list.length===1 ? ' event' : ' events');
+
+      // render cards
+      list.forEach(ev=>{
+        const card = document.createElement('div'); card.className='card';
+        card.innerHTML = `
+          <h3>${escapeHtml(ev.title)}</h3>
+          <div class="meta"><div>${escapeHtml(ev.location||'Online')}</div><div>${escapeHtml(ev.category||'General')}</div></div>
+          <div class="meta" style="margin-top:8px"><div>${formatDate(ev.date, ev.time)}</div><div>${ev.capacity?ev.capacity+' seats':''}</div></div>
+          <p style="margin-top:8px;color:var(--muted);font-size:13px;min-height:36px">${escapeHtml(ev.desc||'')}</p>
+          <div class="tags">
+            <div class="tag"><button data-id="${ev.id}" class="registerBtn">Register</button></div>
+            <div class="tag"><button data-id="${ev.id}" class="addToCal">Add to Calendar</button></div>
+            <div class="tag"><button data-id="${ev.id}" class="deleteBtn">Delete</button></div>
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+
+      // upcoming list
+      const upcomingEl = el('upcoming'); upcomingEl.innerHTML='';
+      events.slice().sort((a,b)=> (a.date+a.time)>(b.date+b.time)?1:-1).slice(0,5).forEach(ev=>{
+        const node = document.createElement('div'); node.className='mini';
+        node.innerHTML = `<div style="flex:1"><strong>${escapeHtml(ev.title)}</strong><div style="font-size:12px;color:var(--muted)">${formatDate(ev.date,ev.time)}</div></div>`;
+        upcomingEl.appendChild(node);
+      });
+
+      // wire up buttons
+      document.querySelectorAll('.registerBtn').forEach(b=>b.addEventListener('click', openRegister));
+      document.querySelectorAll('.deleteBtn').forEach(b=>b.addEventListener('click', e=>{ if(confirm('Delete event?')){ events = events.filter(x=>x.id!==e.target.dataset.id); save(); }}));
+      document.querySelectorAll('.addToCal').forEach(b=>b.addEventListener('click', e=>downloadICS(e.target.dataset.id)));
+
+      // populate filter tags
+      const cats = Array.from(new Set(events.map(x=>x.category).filter(Boolean)));
+      const tagSel = el('filterTag'); tagSel.innerHTML = '<option value="">All Categories</option>' + cats.map(c=>`<option>${escapeHtml(c)}</option>`).join('');
+    }
+
+    function openRegister(e){
+      const id = e.currentTarget.dataset.id;
+      el('regEventId').value = id; el('modalRegister').style.display='flex';
+    }
+
+    function downloadICS(id){
+      const ev = events.find(x=>x.id===id); if(!ev) return alert('Event not found');
+      const dtStart = (ev.date+'T'+(ev.time||'00:00')).replace(/[-:]/g,'');
+      const dtEnd = dtStart; // simple (same datetime)
+      const body = `BEGIN:VCALENDAR\nVERSION:2.0\nBEGIN:VEVENT\nUID:${ev.id}\nSUMMARY:${ev.title}\nDTSTART:${dtStart}\nDTEND:${dtEnd}\nDESCRIPTION:${ev.desc || ''}\nLOCATION:${ev.location || ''}\nEND:VEVENT\nEND:VCALENDAR`;
+      const blob = new Blob([body],{type:'text/calendar'});
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = (ev.title.replace(/[^a-z0-9]+/gi,'_')||'event') + '.ics'; a.click();
+    }
+
+    // safety: escape HTML
+    function escapeHtml(s){ if(!s) return ''; return String(s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":"&#39;"}[c])); }
+
+    // export CSV
+    function exportCSV(){
+      const header = ['id','title','date','time','location','category','desc'];
+      const rows = events.map(e=>header.map(h=>`"${(e[h]||'').toString().replace(/"/g,'""')}"`).join(','));
+      const csv = [header.join(','),...rows].join('\n');
+      const blob = new Blob([csv],{type:'text/csv'}); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download='events.csv'; a.click();
+    }
+
+    // form handlers
+    el('openAddEvent').addEventListener('click', ()=>el('modalAdd').style.display='flex');
+    el('closeAdd').addEventListener('click', ()=>el('modalAdd').style.display='none');
+    el('closeRegister').addEventListener('click', ()=>el('modalRegister').style.display='none');
+
+    el('saveEvent').addEventListener('click', ()=>{
+      const title = el('title').value.trim(); if(!title) return alert('Title required');
+      const date = el('date').value; const time = el('time').value;
+      if(!date || !time) return alert('Date & time required');
+      const ev = { id: uid(), title, desc: el('desc').value, date, time, location: el('location').value, category: el('category').value, created: Date.now() };
+      events.push(ev); save(); el('modalAdd').style.display='none'; el('eventForm').reset();
+    });
+
+    el('submitReg').addEventListener('click', ()=>{
+      const id = el('regEventId').value; const name = el('rname').value.trim(); const email = el('remail').value.trim();
+      if(!name||!email) return alert('Name & email required');
+      // store registration simple in localStorage under event.registrations
+      const ev = events.find(x=>x.id===id); if(!ev) return alert('Event not found');
+      ev.registrations = ev.registrations || [];
+      ev.registrations.push({name,email,when: new Date().toISOString()});
+      save(); el('modalRegister').style.display='none'; el('regForm').reset(); alert('Registered — check Upcoming or export CSV for details');
+    });
+
+    // search & filters
+    ['q','filterTag','sortBy','startDate','endDate'].forEach(id=>el(id).addEventListener('input', render));
+    el('clearFilters').addEventListener('click', ()=>{ el('q').value=''; el('startDate').value=''; el('endDate').value=''; el('filterTag').value=''; render(); });
+    el('exportCSV').addEventListener('click', exportCSV);
+    el('importSample').addEventListener('click', ()=>{ loadSample(); save(); });
+
+    // sample data
+    function loadSample(){
+      const sample = [
+        {id:uid(),title:'Open Tech Meetup',desc:'Monthly meetup for developers and tech enthusiasts.',date:nextDate(3),time:'18:30',location:'Community Hub',category:'Meetup',created:Date.now()},
+        {id:uid(),title:'Design Thinking Workshop',desc:'Hands-on workshop on product design',date:nextDate(7),time:'10:00',location:'Room 204',category:'Workshop',created:Date.now()},
+        {id:uid(),title:'AI Conference 2025',desc:'Two day conference exploring applied AI',date:nextDate(21),time:'09:00',location:'Convention Center',category:'Conference',created:Date.now()},
+      ];
+      events = events.concat(sample);
+    }
+    function nextDate(days){ const d = new Date(); d.setDate(d.getDate()+days); return d.toISOString().slice(0,10); }
+
+    // load at start
+    load(); render();
+
+    // small accessibility: close modal on backdrop click
+    document.querySelectorAll('.modal-backdrop').forEach(mb=>mb.addEventListener('click', (e)=>{ if(e.target===mb) mb.style.display='none'; }));
+  </script>
+</body>
+</html>
+
